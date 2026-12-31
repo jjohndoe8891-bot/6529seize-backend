@@ -1,5 +1,8 @@
 import { ZeroAddress, ZeroHash, keccak256, id } from 'ethers';
-import { DISTRIBUTION_AUTOMATIC_AIRDROP_PHASES } from '@/airdrop-phases';
+import {
+  DISTRIBUTION_AUTOMATIC_AIRDROP_PHASES,
+  DISTRIBUTION_PHASE_AIRDROP_NETWORK_MUSEUM
+} from '@/airdrop-phases';
 import { arweaveContentUrl } from '@/arweave/gateways';
 import {
   buildPhases,
@@ -73,6 +76,7 @@ export function extensionSchedule(
 function opening(source: LaunchSource, config: ReleaseConfig) {
   const totals = new Map<string, number>();
   const automatic = new Set<string>(DISTRIBUTION_AUTOMATIC_AIRDROP_PHASES);
+  const museum = address(config.museum);
   for (const row of source.rows) {
     const account = address(row.wallet);
     check(
@@ -85,13 +89,17 @@ function opening(source: LaunchSource, config: ReleaseConfig) {
         !row.count_allowlist && row.count_airdrop > 0,
         'Invalid opening row'
       );
+      check(
+        row.phase !== DISTRIBUTION_PHASE_AIRDROP_NETWORK_MUSEUM ||
+          account === museum,
+        'Museum address conflicts with prepared distribution'
+      );
       totals.set(
         account,
         uint32((totals.get(account) ?? 0) + row.count_airdrop)
       );
     }
   }
-  const museum = address(config.museum);
   const count = uint32(config.museumCopies);
   check(
     !totals.has(museum) || totals.get(museum) === count,

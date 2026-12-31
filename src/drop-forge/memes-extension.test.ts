@@ -19,8 +19,10 @@ import {
 import { reconcileSubscriptions } from './memes-extension-reconciliation';
 
 const now = 1700000000;
-function scenario() {
+function scenario(token = 592) {
   const { source, final, config } = syntheticRelease();
+  config.token = token;
+  for (const row of final) row.token_id = token;
   const input = extensionSchedule(config.token, source, now);
   const build = () => prepareRelease(config, input, source, final, now);
   return { source, final, config, input, build };
@@ -72,6 +74,38 @@ it('separates the reviewed destinations, zero quantities and split from immutabl
   expect(build().initial).toBe(22);
   config.creatorShare = 50001;
   expect(build).toThrow('half');
+});
+
+it.each([0, 1])(
+  'refuses a saved Museum allocation at another address with %i configured copies',
+  (copies) => {
+    const { build, config, source } = scenario(595);
+    config.museumCopies = copies;
+    source.rows.push({
+      phase: 'Airdrop - Network Museum',
+      wallet: wallet(778),
+      count: 1,
+      count_airdrop: 1,
+      count_allowlist: 0
+    });
+    expect(build).toThrow('Museum address');
+  }
+);
+
+it('delivers one copy when the saved Museum allocation matches the reviewed address', () => {
+  const { build, config, source } = scenario(595);
+  source.rows.push({
+    phase: 'Airdrop - Network Museum',
+    wallet: config.museum.toLowerCase(),
+    count: 1,
+    count_airdrop: 1,
+    count_allowlist: 0
+  });
+  const plan = build();
+  expect(plan.initial).toBe(21);
+  expect(
+    plan.release.airdrops.filter((row) => row.recipient === config.museum)
+  ).toEqual([{ recipient: config.museum, quantity: 1 }]);
 });
 
 it('refuses stale ranks, partial redemptions, unfunded copies, edition shortfalls and unreviewed prices', () => {
